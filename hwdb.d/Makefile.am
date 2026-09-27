@@ -25,6 +25,7 @@ dist_udevhwdb_DATA = \
 	60-seat.hwdb \
 	60-sensor.hwdb \
 	60-tpm2.hwdb \
+	60-usb-interface.hwdb \
 	70-analyzers.hwdb \
 	70-av-production.hwdb \
 	70-cameras.hwdb \
