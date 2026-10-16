@@ -18,6 +18,7 @@ dist_udevhwdb_DATA = \
 	60-autosuspend-chromiumos.hwdb \
 	60-autosuspend-fingerprint-reader.hwdb \
 	60-autosuspend.hwdb \
+	60-block.hwdb \
 	60-evdev.hwdb \
 	60-input-id.hwdb \
 	60-keyboard.hwdb \
