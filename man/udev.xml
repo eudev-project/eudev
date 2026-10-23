@@ -101,7 +101,8 @@
       <para>A line that ends with a backslash (<literal>\</literal>) is continued on the
       next line: the backslash is removed, and the next line is appended without its
       leading whitespace. Lines beginning with <literal>#</literal> are ignored also
-      between the lines of a continued rule. A rule that is still continued at the end of
+      between the lines of a continued rule. An empty line, or one with only whitespace,
+      ends a continued rule, and is otherwise ignored. A rule that is still continued at the end of
       the file, or that is longer than 16383 characters, is ignored with an error message;
       the other rules of the file are still read. The messages about a rule name the rules
       file and the first line of the rule.</para>
