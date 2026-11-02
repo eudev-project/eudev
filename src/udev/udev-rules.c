@@ -1747,6 +1747,145 @@ static int get_key(char **line, char **ret_key, char **ret_attr, enum operation_
         return 1;
 }
 
+/* Like the validate_*() functions of systemd: 1 if s is a value that the plain match key of type can ever
+ * match, 0 if not, or -ENOMEM. */
+static int validate_match_value(enum token_type type, bool case_insensitive, const char *s) {
+        _cleanup_free_ char *v = NULL;
+
+        assert(s);
+
+        switch (type) {
+        case TK_M_ACTION:
+                if (case_insensitive) {
+                        v = strdup(s);
+                        if (!v)
+                                return log_oom();
+                        s = ascii_strlower(v);
+                }
+                return STR_IN_SET(s, "add", "remove", "change", "move", "online", "offline", "bind", "unbind");
+        case TK_M_DEVPATH:
+                return path_is_absolute(s) && path_is_normalized(s);
+        case TK_M_KERNEL:
+        case TK_M_KERNELS:
+        case TK_M_DEVLINK:
+                return !path_is_absolute(s) && path_is_normalized(s);
+        case TK_M_NAME:
+                return ifname_valid(s);
+        default:
+                /* SUBSYSTEM, DRIVER, SUBSYSTEMS and DRIVERS */
+                return filename_is_valid(s);
+        }
+}
+
+/* Like verify_token() and verify_match_token() of systemd: checks the value of the match keys ACTION, DEVPATH,
+ * KERNEL, SYMLINK, NAME, SUBSYSTEM, DRIVER, KERNELS, SUBSYSTEMS and DRIVERS when the rule is read. A match
+ * of an empty value ("", or "?*" with the operator inverted) when the key always has a value, and a plain
+ * value without any valid alternative, are errors for "==", and the rule is dropped, as it never applies;
+ * for "!=" they are warnings, as the key is always true. A plain alternative that can never match is a
+ * warning. Globs are not checked. Returns 1 to keep the rule, 0 to drop it, or -ENOMEM. */
+static int verify_match_token(enum token_type type, enum operation_type op, bool case_insensitive,
+                              enum string_glob_type glob, const char *value) {
+        const char *name, *p;
+        bool allow_empty, has = false;
+        int r;
+
+        assert(value);
+
+        switch (type) {
+        case TK_M_ACTION:
+                name = "ACTION", allow_empty = false;
+                break;
+        case TK_M_DEVPATH:
+                name = "DEVPATH", allow_empty = false;
+                break;
+        case TK_M_KERNEL:
+                name = "KERNEL", allow_empty = false;
+                break;
+        case TK_M_DEVLINK:
+                name = "SYMLINK", allow_empty = true;
+                break;
+        case TK_M_NAME:
+                name = "NAME", allow_empty = true;
+                break;
+        case TK_M_SUBSYSTEM:
+                /* SUBSYSTEM=="subsystem", "bus" or "class", see add_rule() */
+                if (streq(value, "subsystem|class|bus"))
+                        return 1;
+                name = "SUBSYSTEM", allow_empty = false;
+                break;
+        case TK_M_DRIVER:
+                name = "DRIVER", allow_empty = true;
+                break;
+        case TK_M_KERNELS:
+                name = "KERNELS", allow_empty = false;
+                break;
+        case TK_M_SUBSYSTEMS:
+                name = "SUBSYSTEMS", allow_empty = true;
+                break;
+        case TK_M_DRIVERS:
+                name = "DRIVERS", allow_empty = true;
+                break;
+        default:
+                return 1;
+        }
+
+        if (isempty(value) || glob == GL_SOMETHING) {
+                /* KEY=="?*" is KEY!="", and KEY!="?*" is KEY=="" */
+                bool match_empty = isempty(value) == (op == OP_MATCH);
+
+                if (allow_empty)
+                        return 1;
+                if (match_empty) {
+                        log_rule_error("%s is always non-empty.", name);
+                        return 0;
+                }
+                log_rule_warning("%s is always non-empty.", name);
+                return 1;
+        }
+
+        if (IN_SET(glob, GL_GLOB, GL_SPLIT_GLOB))
+                return 1;
+
+        /* GL_PLAIN and GL_SPLIT: each alternative, an empty one too, as in "a|" */
+        for (p = value;;) {
+                size_t n = strcspn(p, "|");
+
+                if (n == 0) {
+                        if (allow_empty)
+                                has = true;
+                } else {
+                        _cleanup_free_ char *alternative = strndup(p, n);
+
+                        if (!alternative)
+                                return log_oom();
+
+                        r = validate_match_value(type, case_insensitive, alternative);
+                        if (r < 0)
+                                return r;
+                        if (r == 0) {
+                                _cleanup_free_ char *escaped = log_escape(LOG_WARNING, alternative);
+
+                                log_rule_warning("Invalid %s value '%s', ignoring.", name, escaped ?: alternative);
+                        } else
+                                has = true;
+                }
+
+                if (p[n] == '\0')
+                        break;
+                p += n + 1;
+        }
+
+        if (has)
+                return 1;
+
+        if (op == OP_MATCH) {
+                log_rule_error("%s token does not have valid value.", name);
+                return 0;
+        }
+        log_rule_warning("%s token does not have valid value.", name);
+        return 1;
+}
+
 static int rule_add_key(struct rule_tmp *rule_tmp, enum token_type type,
                         enum operation_type op,
                         const char *value, const void *data) {
@@ -1903,6 +2042,14 @@ static int rule_add_key(struct rule_tmp *rule_tmp, enum token_type type,
                         glob = GL_PLAIN;
                 }
                 token->key.glob = glob;
+
+                /* Like systemd, drop the rule when the value of the key can never match, see
+                 * verify_match_token(). */
+                r = verify_match_token(type, op, token->key.case_insensitive, glob, value);
+                if (r <= 0) {
+                        rule_tmp->failed = true;
+                        return r < 0 ? r : -EINVAL;
+                }
         }
 
         if (value != NULL && type > TK_M_MAX) {
