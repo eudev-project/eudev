@@ -27,6 +27,7 @@
 #include "conf-files.h"
 #include "macro.h"
 #include "util.h"
+#include "def.h"
 #include "log.h"
 #include "utf8.h"
 #include "mkdir.h"
@@ -164,6 +165,11 @@ int device_get_sysattr_u64(struct udev_device *device, const char *sysattr, uint
 /* Like device_property_can_set() of systemd: false for the properties that describe the device and the event,
  * which the rules cannot set */
 bool device_property_can_set(const char *property) _pure_;
+/* Like device_property_name_is_valid() of systemd: a property name is not empty, and has only alphanumerical
+ * characters, '_' and '.' */
+static inline bool device_property_name_is_valid(const char *name) {
+        return !isempty(name) && in_charset(name, ALPHANUMERICAL "_.");
+}
 bool syspath_sends_uevents(const char *syspath);
 uint64_t uevent_seqnum(void);
 bool uevent_seqnum_unchanged(uint64_t before, uint64_t after);

@@ -2294,6 +2294,11 @@ static int add_rule(struct udev_rules *rules, char *line,
                 }
 
                 if (streq(key, "ENV")) {
+                        /* Like systemd, the name must be a valid property name. */
+                        if (!device_property_name_is_valid(attr)) {
+                                log_rule_invalid_attr("ENV");
+                                goto invalid;
+                        }
                         if (op == OP_REMOVE) {
                                 log_rule_invalid_op("ENV");
                                 goto invalid;
@@ -2392,6 +2397,13 @@ static int add_rule(struct udev_rules *rules, char *line,
                         } else if (streq(attr, "file")) {
                                 rule_add_key(&rule_tmp, TK_M_IMPORT_FILE, op, value, NULL);
                         } else if (streq(attr, "db") || streq(attr, "cmdline")) {
+                                /* Like systemd, the value must be a valid property name. */
+                                if (!device_property_name_is_valid(value)) {
+                                        _cleanup_free_ char *escaped = log_escape(LOG_ERR, value);
+
+                                        log_rule_error("Invalid property name '%s', ignoring.", escaped ?: value);
+                                        goto invalid;
+                                }
                                 /* Their key names a property as it is, which is never imported when it cannot
                                  * be set, see import_property_can_set(). Unlike an ENV{} assignment of it, the
                                  * line stays: the key is false, so that e.g. IMPORT{db}!="DEVNAME" is true. */
@@ -3999,6 +4011,17 @@ int udev_rules_apply_to_event(struct udev_rules *rules,
                         if (!apply_format(event, rules, rule, cur, rules_str(rules, cur->key.value_off), import, sizeof(import),
                                           false, properties_list, "property name"))
                                 goto nomatch;
+                        /* Like systemd, the name, after the substitution, must be a valid property name or a
+                         * glob. */
+                        if (!string_is_glob(import) && !device_property_name_is_valid(import)) {
+                                _cleanup_free_ char *escaped = log_escape(LOG_WARNING, import);
+
+                                log_event_warning(event, rules, rule, cur, "Invalid property name '%s', ignoring.",
+                                                  escaped ?: import);
+                                if (!log_event_result(event, rules, rule, cur, cur->key.op == OP_NOMATCH))
+                                        goto nomatch;
+                                break;
+                        }
                         /* Like systemd-udevd, match only when at least one property was imported. */
                         r = import_parent_into_properties(event, rules, rule, cur, import);
                         if (r < 0)

@@ -1446,7 +1446,8 @@ EOF
                 exp_name        => "found",
                 not_exp_name    => "bad",
                 rules           => <<EOF
-KERNEL=="sda", ENV{TAB}=e"a\\tb", ENV{NL}=e"a\\nb", ENV{UTF8}=e"a\\xffb", ENV{BAD-KEY}="1", ENV{OK}="a\\\\b*?[]'\\"c"
+KERNEL=="sda", ENV{TAB}=e"a\\tb", ENV{NL}=e"a\\nb", ENV{UTF8}=e"a\\xffb", ENV{OK}="a\\\\b*?[]'\\"c"
+KERNEL=="sda", ENV{BAD-KEY}="1"
 KERNEL=="sda", IMPORT{program}="/bin/sh -c 'printf \\"I_TAB=a\\tb\\nI-DASH=1\\nI_OK=1\\n\\"'"
 KERNEL=="sda", ENV{TAB}=="?*", SYMLINK+="bad"
 KERNEL=="sda", ENV{NL}=="?*", SYMLINK+="bad"
@@ -1976,14 +1977,16 @@ KERNEL=="sda", SYMLINK+="bad", RUN+="/bin/sh -c 'ln -s sda /dev/bad'"
 EOF
         },
         {
-                desc            => "an error of removing a property stops the processing of the event",
+                desc            => "an invalid property name of ENV{}, IMPORT{db} or IMPORT{cmdline} drops the line",
                 devpath         => "/devices/pci0000:00/0000:00:1f.2/host0/target0:0:0/0:0:0:0/block/sda",
-                exp_name        => "sda",
+                exp_name        => "good",
                 not_exp_name    => "bad",
                 rules           => <<EOF
-KERNEL=="sda", SYMLINK+="bad"
-KERNEL=="sda", ENV{a-b}=""
-KERNEL=="sda", SYMLINK+="bad", RUN+="/bin/sh -c 'ln -s sda /dev/bad'"
+KERNEL=="sda", ENV{a-b}="", SYMLINK+="bad"
+KERNEL=="sda", ENV{a-b}!="x", SYMLINK+="bad"
+KERNEL=="sda", IMPORT{db}!="a-b", SYMLINK+="bad"
+KERNEL=="sda", IMPORT{cmdline}!="a b", SYMLINK+="bad"
+KERNEL=="sda", SYMLINK+="good"
 EOF
         },
         {
