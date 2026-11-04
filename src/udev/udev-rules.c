@@ -3365,6 +3365,12 @@ static bool token_match_list(struct udev_event *event, struct udev_rules *rules,
                              struct token *token, struct udev_list_entry *first, size_t skip) {
         struct udev_list_entry *list_entry;
 
+        /* Like systemd, if the list is empty, i.e. no devlink or no tag is set, match against the empty
+         * string, so that e.g. SYMLINK=="", TAG=="" and patterns with an empty alternative such as
+         * TAGS=="aaa|" match. */
+        if (!first)
+                return token_match_string(event, rules, rule, token, "", /* log_result= */ true);
+
         udev_list_entry_foreach(list_entry, first)
                 if (token_match_string(event, rules, rule, token, udev_list_entry_get_name(list_entry) + skip,
                                        /* log_result= */ false) == (token->key.op != OP_NOMATCH))
