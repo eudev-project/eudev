@@ -8,19 +8,22 @@
 # is relative to the root directory. Without any hwdb file, hwdb.bin is removed.
 #
 # It also tests that a '#' starts a comment anywhere in a line and that "\#" is a literal '#', as
-# TEST-17-UDEV.hwdb.sh of systemd does.
+# TEST-17-UDEV.hwdb.sh of systemd does, and that such a '#' of the generated 20-pci-vendor-model.hwdb is
+# kept, as hwdb-test.sh of systemd does.
 #
 # The directories are given in $UDEV_HWDB_PATH, below a temporary root directory, where the system
 # directories of hwdb files do not exist.
 #
 # Environment:
 #   TEST_UDEVADM  udevadm (default: ../src/udev/udevadm)
+#   top_srcdir    the source tree, with hwdb.d (default: the parent directory of this script)
 #
 # Exit status: 0 on success, 1 if a check failed, 77 if udevadm is missing.
 
 set -u
 
 UDEVADM=${TEST_UDEVADM:-../src/udev/udevadm}
+[ -n "${top_srcdir:-}" ] || top_srcdir=$(dirname "$0")/..
 if [ ! -x "$UDEVADM" ]; then
         echo "$UDEVADM not found, skipping"
         exit 77
@@ -156,6 +159,24 @@ if [ "$out" = "$expected" ]; then
 else
         echo "FAIL: comments and escaped '#', got:"
         printf '%s\n' "$out" | sed 's/^/  /'
+        fail=1
+fi
+
+# a '#' escaped as "\#" in the imported databases is kept in the value
+mkdir -p "$R/hw5"
+cp "$top_srcdir/hwdb.d/20-pci-vendor-model.hwdb" "$R/hw5/"
+out=$(UDEV_HWDB_PATH=/hw5 "$UDEVADM" hwdb --update --usr --root="$R" 2>&1)
+rc=$?
+if [ "$rc" != 0 ]; then
+        echo "FAIL: 20-pci-vendor-model.hwdb: exit status $rc"
+        printf '%s\n' "$out" | sed 's/^/  /'
+        fail=1
+elif "$UDEVADM" hwdb --root="$R" --test=pci:v00001002d00004347 | \
+     grep -Fx 'ID_MODEL_FROM_DATABASE=SB200 OHCI USB Controller #1' > /dev/null; then
+        echo "ok: an escaped '#' of 20-pci-vendor-model.hwdb is kept"
+else
+        echo "FAIL: unexpected properties for pci:v00001002d00004347:"
+        "$UDEVADM" hwdb --root="$R" --test=pci:v00001002d00004347 2>&1 | sed 's/^/  /'
         fail=1
 fi
 
