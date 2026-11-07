@@ -528,6 +528,21 @@ static int insert_data(struct trie *trie, struct udev_list *match_list,
         return 0;
 }
 
+static void strip_comment(char *line) {
+        /* A '#' starts a comment that extends to the end of the line. "\#" stands for a literal '#' that
+         * does not start a comment, e.g. "ID_MODEL_FROM_DATABASE=SB200 OHCI USB Controller \#1". */
+
+        assert(line);
+
+        char *d = line;
+        for (const char *s = line; *s && *s != '#'; s++) {
+                if (s[0] == '\\' && s[1] == '#')
+                        s++;
+                *d++ = *s;
+        }
+        *d = '\0';
+}
+
 /* Returns 0, 1 if there were syntax errors, which are logged and the lines ignored, or a negative errno if
  * the file cannot be read or the data cannot be inserted. In the latter case, which insert_data() logs
  * with the file and line, *ret_logged is set to true. */
@@ -557,7 +572,6 @@ static int import_file(struct udev *udev, struct trie *trie, const char *filenam
         for (;;) {
                 _cleanup_free_ char *line = NULL;
                 size_t len;
-                char *pos;
 
                 /* Like systemd, a line longer than LONG_LINE_MAX is an error, instead of being split. */
                 r = read_line(f, LONG_LINE_MAX, &line);
@@ -572,10 +586,7 @@ static int import_file(struct udev *udev, struct trie *trie, const char *filenam
                 if (line[0] == '#')
                         continue;
 
-                /* strip trailing comment */
-                pos = strchr(line, '#');
-                if (pos)
-                        pos[0] = '\0';
+                strip_comment(line);
 
                 /* strip trailing whitespace */
                 len = strlen(line);

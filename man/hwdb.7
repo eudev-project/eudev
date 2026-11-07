@@ -99,7 +99,12 @@ and
 The match lines are followed by one or more key\-value pair lines, which are recognized by a leading space character\&. The key name and value are separated by
 =\&. An empty line signifies the end of a record\&. Lines beginning with
 #
-are ignored\&.
+are ignored\&. A
+#
+elsewhere in a line starts a comment that extends to the end of the line\&. To use a literal
+#
+in a match or value, escape it as
+\e#\&.
 .PP
 In case multiple records match a given lookup string, the key\-value pairs from all records are combined\&. If a key is specified multiple times, the value from the record with the highest priority is used (each key can have only a single value)\&. The priority is higher when the record is in a file that sorts later lexicographically, and in case of records in the same file, later records have higher priority\&.
 .PP

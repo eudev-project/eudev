@@ -7,6 +7,9 @@
 # cannot be read. A missing directory, and a dangling symlink to one, are skipped. A relative directory
 # is relative to the root directory. Without any hwdb file, hwdb.bin is removed.
 #
+# It also tests that a '#' starts a comment anywhere in a line and that "\#" is a literal '#', as
+# TEST-17-UDEV.hwdb.sh of systemd does.
+#
 # The directories are given in $UDEV_HWDB_PATH, below a temporary root directory, where the system
 # directories of hwdb files do not exist.
 #
@@ -119,6 +122,41 @@ if [ -e "$BIN" ]; then
         fail=1
 else
         echo "ok: no hwdb files, hwdb.bin is removed"
+fi
+
+# '#' starts a comment, "\#" is a literal '#'. hwdb.bin is made with --usr, below the root directory, where
+# --test looks for it with --root.
+mkdir -p "$R/hw4"
+cat > "$R/hw4/comment.hwdb" <<'EOF'
+usb:v1234p5678*  # comment after a match
+ ID_MODEL_FROM_DATABASE=SB200 OHCI USB Controller \#1
+ ID_TEST_BACKSLASH=CD\RW
+ ID_TEST_COMMENT=value # comment after a property
+ ID_TEST_ESCAPED=a\#b\# # comment after escaped '#'
+ ID_TEST_NO_SPACE=value# comment without a space
+EOF
+# syntax warnings do not make --strict fail, so check that none are printed
+out=$(UDEV_HWDB_PATH=/hw4 "$UDEVADM" hwdb --update --usr --strict --root="$R" 2>&1)
+rc=$?
+if [ "$rc" = 0 ] && [ -z "$out" ]; then
+        echo "ok: comments and escaped '#', no warnings"
+else
+        echo "FAIL: comments and escaped '#': exit status $rc, or warnings:"
+        printf '%s\n' "$out" | sed 's/^/  /'
+        fail=1
+fi
+out=$("$UDEVADM" hwdb --root="$R" --test=usb:v1234p5678 2>&1 | sort)
+expected='ID_MODEL_FROM_DATABASE=SB200 OHCI USB Controller #1
+ID_TEST_BACKSLASH=CD\RW
+ID_TEST_COMMENT=value
+ID_TEST_ESCAPED=a#b#
+ID_TEST_NO_SPACE=value'
+if [ "$out" = "$expected" ]; then
+        echo "ok: comments are stripped and an escaped '#' is kept"
+else
+        echo "FAIL: comments and escaped '#', got:"
+        printf '%s\n' "$out" | sed 's/^/  /'
+        fail=1
 fi
 
 exit $fail
