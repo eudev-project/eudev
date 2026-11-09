@@ -36,6 +36,73 @@
 #include "util.h"
 #include "utf8.h"
 
+/* the capabilities that older kernel headers do not define yet, with the values of newer ones */
+#ifndef V4L2_CAP_VIDEO_M2M_MPLANE
+#define V4L2_CAP_VIDEO_M2M_MPLANE       0x00004000
+#endif
+#ifndef V4L2_CAP_VIDEO_M2M
+#define V4L2_CAP_VIDEO_M2M              0x00008000
+#endif
+#ifndef V4L2_CAP_SDR_CAPTURE
+#define V4L2_CAP_SDR_CAPTURE            0x00100000
+#endif
+#ifndef V4L2_CAP_EXT_PIX_FORMAT
+#define V4L2_CAP_EXT_PIX_FORMAT         0x00200000
+#endif
+#ifndef V4L2_CAP_SDR_OUTPUT
+#define V4L2_CAP_SDR_OUTPUT             0x00400000
+#endif
+#ifndef V4L2_CAP_META_CAPTURE
+#define V4L2_CAP_META_CAPTURE           0x00800000
+#endif
+#ifndef V4L2_CAP_EDID
+#define V4L2_CAP_EDID                   0x02000000
+#endif
+#ifndef V4L2_CAP_META_OUTPUT
+#define V4L2_CAP_META_OUTPUT            0x08000000
+#endif
+#ifndef V4L2_CAP_TOUCH
+#define V4L2_CAP_TOUCH                  0x10000000
+#endif
+#ifndef V4L2_CAP_IO_MC
+#define V4L2_CAP_IO_MC                  0x20000000
+#endif
+
+static const struct {
+        uint32_t flag;
+        const char *name;
+} capabilities_table[] = {
+        { V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_VIDEO_CAPTURE_MPLANE, "capture"              },
+        { V4L2_CAP_VIDEO_OUTPUT | V4L2_CAP_VIDEO_OUTPUT_MPLANE,   "video_output"         },
+        { V4L2_CAP_VIDEO_OVERLAY,                                 "video_overlay"        },
+        { V4L2_CAP_VBI_CAPTURE,                                   "vbi_capture"          },
+        { V4L2_CAP_VBI_OUTPUT,                                    "vbi_output"           },
+        { V4L2_CAP_SLICED_VBI_CAPTURE,                            "sliced_vbi_capture"   },
+        { V4L2_CAP_SLICED_VBI_OUTPUT,                             "sliced_vbi_output"    },
+        { V4L2_CAP_RDS_CAPTURE,                                   "rds_capture"          },
+        { V4L2_CAP_VIDEO_OUTPUT_OVERLAY,                          "video_output_overlay" },
+        { V4L2_CAP_HW_FREQ_SEEK,                                  "hw_freq_seek"         },
+        { V4L2_CAP_RDS_OUTPUT,                                    "rds_output"           },
+        { V4L2_CAP_VIDEO_M2M | V4L2_CAP_VIDEO_M2M_MPLANE,         "video_m2m"            },
+        { V4L2_CAP_VIDEO_CAPTURE_MPLANE |
+          V4L2_CAP_VIDEO_OUTPUT_MPLANE |
+          V4L2_CAP_VIDEO_M2M_MPLANE,                              "mplane"               },
+        { V4L2_CAP_AUDIO,                                         "audio"                },
+        { V4L2_CAP_TUNER,                                         "tuner"                },
+        { V4L2_CAP_RADIO,                                         "radio"                },
+        { V4L2_CAP_MODULATOR,                                     "modulator"            },
+        { V4L2_CAP_SDR_CAPTURE,                                   "sdr_capture"          },
+        { V4L2_CAP_EXT_PIX_FORMAT,                                "ext_pix_format"       },
+        { V4L2_CAP_SDR_OUTPUT,                                    "sdr_output"           },
+        { V4L2_CAP_META_CAPTURE,                                  "meta_capture"         },
+        { V4L2_CAP_READWRITE,                                     "readwrite"            },
+        { V4L2_CAP_EDID,                                          "edid"                 },
+        { V4L2_CAP_STREAMING,                                     "streaming"            },
+        { V4L2_CAP_META_OUTPUT,                                   "meta_output"          },
+        { V4L2_CAP_TOUCH,                                         "touch"                },
+        { V4L2_CAP_IO_MC,                                         "io_mc"                },
+};
+
 int main(int argc, char *argv[]) {
         static const struct option options[] = {
                 { "help",     no_argument, NULL, 'h' },
@@ -84,7 +151,9 @@ int main(int argc, char *argv[]) {
         }
 
         if (ioctl(fd, VIDIOC_QUERYCAP, &v2cap) == 0) {
-                int capabilities;
+                uint32_t capabilities;
+                size_t i;
+
                 printf("ID_V4L_VERSION=2\n");
                 if (utf8_is_valid((char *)v2cap.card) && !string_has_cc((char *)v2cap.card, /* ok= */ NULL))
                         printf("ID_V4L_PRODUCT=%s\n", v2cap.card);
@@ -95,20 +164,11 @@ int main(int argc, char *argv[]) {
                 else
 #endif
                         capabilities = v2cap.capabilities;
-                if ((capabilities & V4L2_CAP_VIDEO_CAPTURE) > 0 ||
-                    (capabilities & V4L2_CAP_VIDEO_CAPTURE_MPLANE) > 0)
-                        printf("capture:");
-                if ((capabilities & V4L2_CAP_VIDEO_OUTPUT) > 0 ||
-                    (capabilities & V4L2_CAP_VIDEO_OUTPUT_MPLANE) > 0)
-                        printf("video_output:");
-                if ((capabilities & V4L2_CAP_VIDEO_OVERLAY) > 0)
-                        printf("video_overlay:");
-                if ((capabilities & V4L2_CAP_AUDIO) > 0)
-                        printf("audio:");
-                if ((capabilities & V4L2_CAP_TUNER) > 0)
-                        printf("tuner:");
-                if ((capabilities & V4L2_CAP_RADIO) > 0)
-                        printf("radio:");
+
+                for (i = 0; i < ELEMENTSOF(capabilities_table); i++)
+                        if ((capabilities & capabilities_table[i].flag) > 0)
+                                printf("%s:", capabilities_table[i].name);
+
                 printf("\n");
         } else {
                 /* Unlike systemd, which succeeds without output, fail if the device cannot be
