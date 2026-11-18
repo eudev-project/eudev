@@ -1012,7 +1012,8 @@ SUBSYSTEM=="net", OPTIONS="log_level=debug"</programlisting></para>
       <para>The <varname>NAME</varname>, <varname>SYMLINK</varname>,
       <varname>PROGRAM</varname>, <varname>OWNER</varname>,
       <varname>GROUP</varname>, <varname>MODE</varname>, <varname>SECLABEL</varname>,
-      and <varname>RUN</varname> fields support simple string substitutions.
+      <varname>RUN</varname>, and <varname>TEST</varname> fields support simple string
+      substitutions.
       The substitutions are performed while the individual rule is being
       processed, so they use the device properties set by the preceding
       rules. Like in systemd, when the result does not fit into the buffer of the key (for
