@@ -377,11 +377,13 @@ enum token_type {
         TK_A_INOTIFY_WATCH,             /* int */
         TK_A_DEVLINK_PRIO,              /* int */
         TK_A_LOG_LEVEL,                 /* int, -1 for "reset" */
+        /* like systemd, the owner first, then the group, and the mode at last, regardless of whether the
+         * value is resolved when the rules are read or when they are applied */
         TK_A_OWNER,                     /* val */
-        TK_A_GROUP,                     /* val */
-        TK_A_MODE,                      /* val */
         TK_A_OWNER_ID,                  /* uid_t */
+        TK_A_GROUP,                     /* val */
         TK_A_GROUP_ID,                  /* gid_t */
+        TK_A_MODE,                      /* val */
         TK_A_MODE_ID,                   /* mode_t */
         TK_A_TAG,                       /* val */
         TK_A_STATIC_NODE,               /* val */
