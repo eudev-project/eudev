@@ -550,10 +550,10 @@
             node names, as that would result in unpredictable behavior.
             </para>
             <para>On a remove event, the symlinks recorded in the udev database of the
-            device are removed, together with the ones the rules add for the event. Unlike
-            in systemd, a <varname>SYMLINK=</varname> or <varname>SYMLINK-=</varname> in
-            a rule line that is evaluated on a remove event does not keep any of them, which
-            would leave dangling symlinks behind.</para>
+            device are removed, and <varname>SYMLINK</varname> assignments are ignored, as
+            a <varname>SYMLINK=</varname> or <varname>SYMLINK-=</varname> in a rule line that
+            is evaluated on a remove event would otherwise keep some of them, which would leave
+            dangling symlinks behind.</para>
           </listitem>
         </varlistentry>
 

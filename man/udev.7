@@ -584,11 +584,13 @@ Multiple symlinks may be specified by separating the names by the space characte
 .sp
 Symlink names must never conflict with the kernel\*(Aqs default device node names, as that would result in unpredictable behavior\&.
 .sp
-On a remove event, the symlinks recorded in the udev database of the device are removed, together with the ones the rules add for the event\&. Unlike in systemd, a
+On a remove event, the symlinks recorded in the udev database of the device are removed, and
+\fISYMLINK\fR
+assignments are ignored, as a
 \fISYMLINK=\fR
 or
 \fISYMLINK\-=\fR
-in a rule line that is evaluated on a remove event does not keep any of them, which would leave dangling symlinks behind\&.
+in a rule line that is evaluated on a remove event would otherwise keep some of them, which would leave dangling symlinks behind\&.
 .RE
 .PP
 \fIOWNER\fR, \fIGROUP\fR, \fIMODE\fR

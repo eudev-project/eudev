@@ -4582,6 +4582,13 @@ int udev_rules_apply_to_event(struct udev_rules *rules,
                         char *pos, *next;
                         int count = 0;
 
+                        /* Like systemd, the symlinks of the database are removed after the rules on remove
+                         * events, and dropping one from the list would keep it, dangling. */
+                        if (streq_ptr(udev_device_get_action(event->dev), "remove")) {
+                                log_event_debug(event, rules, rule, cur, "Ignoring SYMLINK assignment on remove event.");
+                                break;
+                        }
+
                         if (event->devlink_final) {
                                 log_event_final_set(event, rules, rule, cur);
                                 break;

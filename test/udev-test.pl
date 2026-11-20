@@ -2059,6 +2059,15 @@ KERNEL=="sda", ACTION=="add", SYMLINK+="found"
 KERNEL=="sda", ACTION=="remove", SYMLINK-="found", ENV{X}="1"
 EOF
         },
+        {
+                desc            => "the symlinks of the database are removed, also when SYMLINK:= replaces them on remove",
+                devpath         => "/devices/pci0000:00/0000:00:1f.2/host0/target0:0:0/0:0:0:0/block/sda",
+                exp_name        => "found",
+                rules           => <<EOF
+KERNEL=="sda", ACTION=="add", SYMLINK+="found"
+KERNEL=="sda", ACTION=="remove", SYMLINK:="other", ENV{X}="1"
+EOF
+        },
 );
 
 sub udev {
