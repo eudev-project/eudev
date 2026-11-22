@@ -527,16 +527,17 @@
             sequences, and <literal>\x00</literal> hex encoding. All other
             characters are replaced by a <literal>_</literal> character.</para>
             <para>The name is taken relative to <filename>/dev/</filename>, and may also
-            be given as an absolute path below <filename>/dev/</filename>. It is normalized:
-            redundant slashes, <literal>.</literal> components and trailing slashes are
-            removed, e.g. <literal>disk//by-foo/./bar/</literal> results in
-            <filename>/dev/disk/by-foo/bar</filename>. A name with a <literal>..</literal>
-            component or with a component longer than 255 bytes, a name with control
-            characters, which are only kept with
+            be given as an absolute path below <filename>/dev/</filename>. It must be a
+            normalized path: a name with redundant or trailing slashes, or with a
+            <literal>.</literal> or <literal>..</literal> component, e.g.
+            <literal>disk//by-foo/./bar/</literal>, a name with a component longer than 255
+            bytes, a name with control characters, which are only kept with
             <varname>OPTIONS+="string_escape=none"</varname>, an absolute path outside of
             <filename>/dev/</filename>, and a name that refers to <filename>/dev/</filename>
             itself are refused with an error message. The symlinks recorded in the udev
-            database of a device are normalized and checked in the same way. A symlink is not
+            database of a device are checked in the same way, except that they are
+            normalized instead of refused, as eudev 3.2.14 and older recorded them with
+            trailing slashes, so that they are still removed. A symlink is not
             created, and a warning is logged, where a file or directory that is not a symlink
             exists.</para>
             <para>Multiple symlinks may be specified by separating the names by the

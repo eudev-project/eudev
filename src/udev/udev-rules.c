@@ -3659,15 +3659,22 @@ enum escape_type {
         ESCAPE_REPLACE,
 };
 
-/* Adds or removes one symlink of SYMLINK=. libudev refuses unsafe symlinks and symlinks containing
- * control characters, and normalizes the others. Like systemd, only running out of memory is an error, which
- * stops the processing of the event. */
+/* Adds or removes one symlink of SYMLINK=. Like in systemd, the symlink must be a normalized path, i.e. it
+ * has no redundant or trailing slashes, and no "." or ".." components, as simplifying it would change the
+ * path it refers to, e.g. "disk/by-partlabel/." for a partition labeled "." would be the directory
+ * /dev/disk/by-partlabel. libudev refuses unsafe symlinks and symlinks containing control characters. Unlike
+ * in systemd, libudev still simplifies the symlinks of the database, which eudev 3.2.14 and older recorded
+ * with a trailing slash, so that they are removed. Like systemd, only running out of memory is an error,
+ * which stops the processing of the event. */
 static int apply_devlink(struct udev_event *event, struct udev_rules *rules, struct token *rule,
                           struct token *token, enum operation_type op, const char *link) {
         _cleanup_free_ char *escaped = NULL;
         int r;
 
-        if (op == OP_REMOVE)
+        /* path_is_normalized() allows a trailing slash */
+        if (!path_is_normalized(link) || endswith(link, "/"))
+                r = -EINVAL;
+        else if (op == OP_REMOVE)
                 r = udev_device_remove_devlink(event->dev, link);
         else
                 r = udev_device_add_devlink(event->dev, link);

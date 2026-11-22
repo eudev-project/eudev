@@ -742,16 +742,16 @@ scenario_dir_race() {
 }
 
 scenario_symlink_values() {
-        echo "== symlink_values: SYMLINK= values and devlinks of the old database are normalized"
+        echo "== symlink_values: SYMLINK= values that are not normalized are refused, devlinks of the old database are normalized"
         reset_state
         PRIO=(0)
         EXTRA_LINKS='KERNEL=="fake0", SYMLINK+="t2/foo/ t2//bar t2/./baz /dev/t2/abs t2/a/../b"'
         write_rules
         node_add 0
         run_seq "$DRIVER" add:0
-        check_exists /dev/t2/foo "t2/foo/"
-        check_exists /dev/t2/bar "t2//bar"
-        check_exists /dev/t2/baz "t2/./baz"
+        check_missing /dev/t2/foo "t2/foo/"
+        check_missing /dev/t2/bar "t2//bar"
+        check_missing /dev/t2/baz "t2/./baz"
         check_exists /dev/t2/abs "/dev/t2/abs"
         check_missing /dev/t2/b "t2/a/../b"
         check_missing /dev/t2/a "t2/a/../b"

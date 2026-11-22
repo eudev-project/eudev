@@ -2060,6 +2060,15 @@ KERNEL=="sda", ACTION=="remove", SYMLINK-="found", ENV{X}="1"
 EOF
         },
         {
+                desc            => "symlinks that are not normalized paths are refused",
+                devpath         => "/devices/pci0000:00/0000:00:1f.2/host0/target0:0:0/0:0:0:0/block/sda",
+                exp_name        => "found",
+                not_exp_name    => "bad",
+                rules           => <<EOF
+KERNEL=="sda", SYMLINK+="./bad bad/ bad/. /dev//bad /dev/./bad found"
+EOF
+        },
+        {
                 desc            => "the symlinks of the database are removed, also when SYMLINK:= replaces them on remove",
                 devpath         => "/devices/pci0000:00/0000:00:1f.2/host0/target0:0:0/0:0:0:0/block/sda",
                 exp_name        => "found",
