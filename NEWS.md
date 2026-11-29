@@ -1,3 +1,15 @@
+# eudev (unreleased)
+
+## Changes that may need attention
+
+- USB printers, smartcard (CCID) readers and the sound cards of USB webcams are recognized by the
+  `ID_PRINTER`, `ID_SMARTCARD_READER` and `ID_VIDEO` properties of the new usb-interface hwdb, as in
+  systemd. Without `hwdb.bin`, e.g. in a build with `--disable-hwdb` or in an initramfs without it,
+  the rules set these properties from `ID_USB_INTERFACES` like before (deviation: systemd needs
+  `hwdb.bin` for them), so that USB printers still get the group `lp`, smartcard readers the
+  `security-device` tag and the sound cards of webcams `SOUND_FORM_FACTOR=webcam`. An hwdb entry
+  that sets one of these properties to `0` is kept.
+
 # eudev 3.3.0 (2026-11-03)
 
 This release completes the sync with systemd-udev at systemd a446e8ff2c (v262+) that 3.2.15 started.

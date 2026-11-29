@@ -63,6 +63,9 @@ IMPORT{builtin}="path_id"
 SUBSYSTEMS=="usb", IMPORT{builtin}="usb_id"
 SUBSYSTEMS=="usb", ENV{ID_USB_INTERFACES}=="?*", \
   IMPORT{builtin}="hwdb --filter=ID_VIDEO 'usb-interface:v$env{ID_USB_VENDOR_ID}p$env{ID_USB_MODEL_ID}$env{ID_USB_INTERFACES}'"
+# eudev: without hwdb.bin, e.g. when built with --disable-hwdb, set ID_VIDEO of
+# 60-usb-interface.hwdb from the interfaces, like before the hwdb set it
+SUBSYSTEMS=="usb", ENV{ID_VIDEO}=="", ENV{ID_USB_INTERFACES}=="*:0e????:*", ENV{ID_VIDEO}="1"
 SUBSYSTEMS=="usb", GOTO="skip_pci"
 
 SUBSYSTEMS=="firewire", ATTRS{guid}=="?*", \

@@ -20,6 +20,12 @@ SUBSYSTEM=="hidraw", IMPORT{builtin}="hwdb"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", IMPORT{builtin}="usb_id", IMPORT{builtin}="hwdb --subsystem=usb"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="?*", \
   IMPORT{builtin}="hwdb 'usb-interface:v$env{ID_USB_VENDOR_ID}p$env{ID_USB_MODEL_ID}$env{ID_USB_INTERFACES}'"
+# eudev: without hwdb.bin, e.g. when built with --disable-hwdb, set the properties of
+# 60-usb-interface.hwdb that the rules use from the interfaces, like before the hwdb set them
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_PRINTER}=="", \
+  ENV{ID_USB_INTERFACES}=="*:0701??:*", ENV{ID_PRINTER}="1"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_SMARTCARD_READER}=="", \
+  ENV{ID_USB_INTERFACES}=="*:0b????:*", ENV{ID_SMARTCARD_READER}="1"
 ENV{MODALIAS}!="", IMPORT{builtin}="hwdb --subsystem=$env{SUBSYSTEM}"
 
 SUBSYSTEM=="net", IMPORT{builtin}="net_driver"
