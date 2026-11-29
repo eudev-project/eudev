@@ -9,6 +9,22 @@
   `hwdb.bin` for them), so that USB printers still get the group `lp`, smartcard readers the
   `security-device` tag and the sound cards of webcams `SOUND_FORM_FACTOR=webcam`. An hwdb entry
   that sets one of these properties to `0` is kept.
+- In rules, `SYMLINK`, `TAG` and `TAGS` match a device without symlinks or tags against the empty
+  string, as in systemd: `SYMLINK==""`, `TAG==""` and `TAGS==""`, and lists with an empty
+  alternative such as `SYMLINK=="foo|"`, now match such a device (for `TAGS`, the device and its
+  parent devices are considered); before, they never matched. The negated forms change accordingly:
+  `SYMLINK!=""` and `TAG!=""` no longer match a device without symlinks or tags.
+- More rule lines are refused when the rules are read, as in systemd: an invalid property name in
+  `ENV{}`, `IMPORT{db}` or `IMPORT{cmdline}`, e.g. `ENV{MY-FLAG}="1"`, and a match of `ACTION`,
+  `DEVPATH`, `KERNEL`, `SYMLINK`, `NAME`, `SUBSYSTEM`, `DRIVER`, `KERNELS`, `SUBSYSTEMS` or
+  `DRIVERS` that can never be true, e.g. `ACTION=="foo"` or `KERNEL==""`, make the whole line
+  invalid, and such a match that is always true gives a warning. Check local rules with
+  `udevadm verify`.
+- `SYMLINK` assignments need a normalized path, as in systemd: a name with a `.` or `..` component,
+  or with redundant or trailing slashes, is ignored with a warning, and no symlink is created;
+  before, the redundant slashes and the `.` components were simplified away. The symlinks recorded
+  in the database are still simplified (deviation), so that the ones that eudev 3.2.14 and older
+  recorded with a trailing slash are removed.
 
 # eudev 3.3.0 (2026-11-03)
 
