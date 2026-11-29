@@ -625,7 +625,7 @@ disk//by\-foo/\&./bar/, a name with a component longer than 255 bytes, a name wi
 \fIOPTIONS+="string_escape=none"\fR, an absolute path outside of
 /dev/, and a name that refers to
 /dev/
-itself are refused with an error message\&. The symlinks recorded in the udev database of a device are checked in the same way, except that they are normalized instead of refused, as eudev 3\&.2\&.14 and older recorded them with trailing slashes, so that they are still removed\&. A symlink is not created, and a warning is logged, where a file or directory that is not a symlink exists\&.
+itself are ignored, with a warning\&. The symlinks recorded in the udev database of a device are checked in the same way, except that they are normalized instead of ignored, as eudev 3\&.2\&.14 and older recorded them with trailing slashes, so that they are still removed\&. A symlink is not created, and a warning is logged, where a file or directory that is not a symlink exists\&.
 .sp
 Multiple symlinks may be specified by separating the names by the space character\&. In case multiple devices claim the same name, the link always points to the device with the highest link_priority\&. If the current device goes away, the links are re\-evaluated and the device with the next highest link_priority becomes the owner of the link\&. If no link_priority is specified, the order of the devices (and which one of them owns the link) is undefined\&.
 .sp
