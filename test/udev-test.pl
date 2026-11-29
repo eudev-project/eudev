@@ -1452,9 +1452,9 @@ KERNEL=="sda", IMPORT{program}="/bin/sh -c 'printf \\"I_TAB=a\\tb\\nI-DASH=1\\nI
 KERNEL=="sda", ENV{TAB}=="?*", SYMLINK+="bad"
 KERNEL=="sda", ENV{NL}=="?*", SYMLINK+="bad"
 KERNEL=="sda", ENV{UTF8}=="?*", SYMLINK+="bad"
-KERNEL=="sda", ENV{BAD-KEY}=="?*", SYMLINK+="bad"
+KERNEL=="sda", PROGRAM=="/bin/printenv BAD-KEY", SYMLINK+="bad"
 KERNEL=="sda", ENV{I_TAB}=="?*", SYMLINK+="bad"
-KERNEL=="sda", ENV{I-DASH}=="?*", SYMLINK+="bad"
+KERNEL=="sda", PROGRAM=="/bin/printenv I-DASH", SYMLINK+="bad"
 KERNEL=="sda", ENV{OK}=="?*", ENV{I_OK}=="1", SYMLINK+="found"
 EOF
         },
