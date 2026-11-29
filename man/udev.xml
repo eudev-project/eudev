@@ -237,9 +237,9 @@
         <option>string_escape=replace</option>, <option>db_persist</option>,
         <option>net_altnames</option>, <option>watch</option> and <option>nowatch</option>,
         <option>link_priority=</option> and <option>log_level=</option>;</para></listitem>
-        <listitem><para><varname>OWNER</varname>, <varname>GROUP</varname> and
-        <varname>MODE</varname>, first the ones whose value is resolved only when the rule is
-        applied (see below), then the others;</para></listitem>
+        <listitem><para><varname>OWNER</varname>, then <varname>GROUP</varname>, then
+        <varname>MODE</varname>, each first the keys whose value is resolved only when the
+        rule is applied (see below), then the others;</para></listitem>
         <listitem><para><varname>TAG</varname>, <varname>SECLABEL{}</varname>,
         <varname>ENV{}</varname>, <varname>NAME</varname>, <varname>SYMLINK</varname>,
         <varname>ATTR{}</varname> and <varname>SYSCTL{}</varname> as assignment
