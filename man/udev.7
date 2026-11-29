@@ -115,10 +115,12 @@ reports a rule line that has none of these keys as having no effect\&.
 .PP
 A rule consists of a comma\-separated list of one or more key\-value pairs\&. Each key has a distinct operation, depending on the used operator\&. Some keys take an attribute in braces right after the key name, like
 \fIATTR{\fR\fI\fIfilename\fR\fR\fI}\fR; the attribute may contain any character except
-}, also whitespace\&. A rule line with a key\-value pair that cannot be parsed, e\&.g\&. with a value that is not quoted, or with an unknown key, an attribute or an operator the key does not take, a missing or empty attribute, an unknown built\-in command, or an unknown type of
+}, also whitespace\&. A rule line with a key\-value pair that cannot be parsed, e\&.g\&. with a value that is not quoted, or with an unknown key, an attribute or an operator the key does not take, a missing or empty attribute, an unknown built\-in command, an unknown type of
 \fIIMPORT{}\fR
 or
-\fIRUN{}\fR, is ignored as a whole, and an error message says so\&. Valid operators are:
+\fIRUN{}\fR, an invalid property name (see
+\fIENV{}\fR
+below), or a match value that can never match (see below), is ignored as a whole, and an error message says so\&. Valid operators are:
 .PP
 ==
 .RS 4
@@ -334,6 +336,54 @@ uaccess
 built\-in commands\&. A rule line using one of them is ignored as a whole, with an error message saying so\&.
 .PP
 The following key names can be used to match against device properties\&. Some of the keys also match against properties of the parent devices in sysfs, not only the device that has generated the event\&. If multiple keys that match a parent device are specified in a single rule, all these keys must match at one and the same parent device\&.
+.PP
+Like in systemd, the values of
+\fIACTION\fR,
+\fIDEVPATH\fR,
+\fIKERNEL\fR,
+\fISYMLINK\fR,
+\fINAME\fR,
+\fISUBSYSTEM\fR,
+\fIDRIVER\fR,
+\fIKERNELS\fR,
+\fISUBSYSTEMS\fR
+and
+\fIDRIVERS\fR
+are checked when the rules are read; values with glob patterns are not checked, except
+?*\&. A value that the key can never have is an unknown action, a
+\fIDEVPATH\fR
+that is not an absolute path, a
+\fIKERNEL\fR,
+\fIKERNELS\fR
+or
+\fISYMLINK\fR
+that is one, any of these four with a
+\&.\&
+or
+\&.\&.\&
+component or a doubled slash, a
+\fINAME\fR
+that is not a valid network interface name, and a
+\fISUBSYSTEM\fR,
+\fIDRIVER\fR,
+\fISUBSYSTEMS\fR
+or
+\fIDRIVERS\fR
+that is not a valid file name; and the empty value of
+\fIACTION\fR,
+\fIDEVPATH\fR,
+\fIKERNEL\fR,
+\fISUBSYSTEM\fR
+and
+\fIKERNELS\fR, which always have a value\&. A match that needs such a value, like
+ACTION=="foo",
+KERNEL==""
+or
+KERNEL!="?*", is never true: the rule line is ignored as a whole, with an error message\&. The opposite match, like
+ACTION!="foo"
+or
+KERNEL=="?*", is always true, and a warning is logged\&. Of the alternatives of a value, separated by
+|, one that can never match only gives a warning, as long as another one can\&.
 .PP
 \fIACTION\fR
 .RS 4
@@ -681,9 +731,17 @@ and
 A property name may only contain ASCII letters, digits,
 _
 and
-\&.\&, and a value must be valid UTF\-8 without control characters, like newlines or tabs\&. Other properties are refused: an assignment or an
-\fIIMPORT\fR
-logs a warning and the rest of the rule is still applied, and invalid properties set by built\-in commands or received with the kernel event are ignored\&. Assigning an empty value, also as the result of substitutions, removes the property\&.
+\&.\&, and a value must be valid UTF\-8 without control characters, like newlines or tabs\&. Like in systemd, a rule line with an invalid name in
+\fIENV{}\fR, as a match or as an assignment, or as the value of
+\fIIMPORT{db}\fR
+or
+\fIIMPORT{cmdline}\fR, is ignored as a whole, with an error message\&. The other invalid properties are refused with a warning when the rule is applied: an assignment of an invalid value is skipped, and the rest of the rule is still applied; an invalid line of the output of
+\fIIMPORT{program}\fR
+or of the file of
+\fIIMPORT{file}\fR
+is skipped; and an
+\fIIMPORT{parent}\fR
+whose value, after the substitutions, is neither a valid name nor a glob pattern fails\&. Invalid properties set by built\-in commands or received with the kernel event are ignored\&. Assigning an empty value, also as the result of substitutions, removes the property\&.
 .sp
 The properties that udev sets itself cannot be assigned:
 ACTION,
@@ -1037,9 +1095,7 @@ cannot read the kernel parameter, unless it does not exist; when a
 *
 path component of
 \fITEST\fR
-cannot be resolved because the directory cannot be read; when
-\fIENV{}\fR
-cannot remove a property, e\&.g\&. because its name is not valid; and when the memory runs out\&. Then no further rules are applied, the device node and its symlinks are not handled, the database is not updated, and the programs of
+cannot be resolved because the directory cannot be read; and when the memory runs out\&. Then no further rules are applied, the device node and its symlinks are not handled, the database is not updated, and the programs of
 \fIRUN\fR
 are not run; the event is still sent to the event listeners\&.
 .PP

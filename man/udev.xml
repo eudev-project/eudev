@@ -137,8 +137,10 @@
       with a key-value pair that cannot be parsed, e.g. with a value that is not quoted,
       or with an unknown key, an attribute or an operator the key does not take, a missing or
       empty attribute, an unknown built-in
-      command, or an unknown type of <varname>IMPORT{}</varname> or <varname>RUN{}</varname>,
-      is ignored as a whole, and an error message says so. Valid operators are:</para>
+      command, an unknown type of <varname>IMPORT{}</varname> or <varname>RUN{}</varname>,
+      an invalid property name (see <varname>ENV{}</varname> below), or a match value that
+      can never match (see below), is ignored as a whole, and an error message says so. Valid
+      operators are:</para>
       <variablelist>
         <varlistentry>
           <term><literal>==</literal></term>
@@ -258,6 +260,29 @@
       not only the device that has generated the event. If multiple keys that match
       a parent device are specified in a single rule, all these keys must match at
       one and the same parent device.</para>
+
+      <para>Like in systemd, the values of <varname>ACTION</varname>,
+      <varname>DEVPATH</varname>, <varname>KERNEL</varname>, <varname>SYMLINK</varname>,
+      <varname>NAME</varname>, <varname>SUBSYSTEM</varname>, <varname>DRIVER</varname>,
+      <varname>KERNELS</varname>, <varname>SUBSYSTEMS</varname> and
+      <varname>DRIVERS</varname> are checked when the rules are read; values with glob
+      patterns are not checked, except <literal>?*</literal>. A value that the key can never
+      have is an unknown action, a <varname>DEVPATH</varname> that is not an absolute path, a
+      <varname>KERNEL</varname>, <varname>KERNELS</varname> or <varname>SYMLINK</varname>
+      that is one, any of these four with a <literal>.</literal> or <literal>..</literal>
+      component or a doubled slash, a <varname>NAME</varname> that is not a valid network
+      interface name, and a <varname>SUBSYSTEM</varname>,
+      <varname>DRIVER</varname>, <varname>SUBSYSTEMS</varname> or <varname>DRIVERS</varname>
+      that is not a valid file name; and the empty value of <varname>ACTION</varname>,
+      <varname>DEVPATH</varname>, <varname>KERNEL</varname>, <varname>SUBSYSTEM</varname>
+      and <varname>KERNELS</varname>, which always have a value. A match that needs such a
+      value, like <literal>ACTION=="foo"</literal>, <literal>KERNEL==""</literal> or
+      <literal>KERNEL!="?*"</literal>, is never true: the rule line is ignored as a whole,
+      with an error message. The opposite match, like <literal>ACTION!="foo"</literal> or
+      <literal>KERNEL=="?*"</literal>, is always true, and a warning is logged. Of the
+      alternatives of a value, separated by <literal>|</literal>, one that can never match
+      only gives a warning, as long as another one can.</para>
+
       <variablelist class='udev-directives'>
         <varlistentry>
           <term><varname>ACTION</varname></term>
@@ -650,11 +675,17 @@
             with the event to the event listeners.</para>
             <para>A property name may only contain ASCII letters, digits, <literal>_</literal>
             and <literal>.</literal>, and a value must be valid UTF-8 without control
-            characters, like newlines or tabs. Other properties are refused: an assignment or an
-            <varname>IMPORT</varname> logs a warning and the rest of the rule is still applied,
-            and invalid properties set by built-in commands or received with the kernel event are
-            ignored. Assigning an empty value, also as the result of substitutions, removes the
-            property.</para>
+            characters, like newlines or tabs. Like in systemd, a rule line with an invalid name
+            in <varname>ENV{}</varname>, as a match or as an assignment, or as the value of
+            <varname>IMPORT{db}</varname> or <varname>IMPORT{cmdline}</varname>, is ignored as a
+            whole, with an error message. The other invalid properties are refused with a warning
+            when the rule is applied: an assignment of an invalid value is skipped, and the rest of
+            the rule is still applied; an invalid line of the output of
+            <varname>IMPORT{program}</varname> or of the file of <varname>IMPORT{file}</varname>
+            is skipped; and an <varname>IMPORT{parent}</varname> whose value, after the
+            substitutions, is neither a valid name nor a glob pattern fails. Invalid properties
+            set by built-in commands or received with the kernel event are ignored. Assigning an
+            empty value, also as the result of substitutions, removes the property.</para>
             <para>The properties that udev sets itself cannot be assigned: <literal>ACTION</literal>,
             <literal>SEQNUM</literal>, <literal>SYNTH_UUID</literal>, <literal>DEVPATH</literal>,
             <literal>DEVPATH_OLD</literal>, <literal>SUBSYSTEM</literal>, <literal>DEVTYPE</literal>,
@@ -1004,8 +1035,7 @@ SUBSYSTEM=="net", OPTIONS="log_level=debug"</programlisting></para>
       event, like the ones of <varname>IMPORT</varname> above: when <varname>SYSCTL{}</varname>
       cannot read the kernel parameter, unless it does not exist; when a <literal>*</literal>
       path component of <varname>TEST</varname> cannot be resolved because the directory cannot
-      be read; when <varname>ENV{}</varname> cannot remove a property, e.g. because its name is
-      not valid; and when the memory runs out. Then no further rules are applied, the device
+      be read; and when the memory runs out. Then no further rules are applied, the device
       node and its symlinks are not handled, the database is not updated, and the programs of
       <varname>RUN</varname> are not run; the event is still sent to the event listeners.</para>
 
