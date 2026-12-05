@@ -1,4 +1,19 @@
-# eudev (unreleased)
+# eudev 3.3.1 (2026-12-05)
+
+This release follows systemd-udev up to systemd 0e2bc6acc7 (v263-rc2+) in the hardware database,
+the rules, the rules parser and the helper programs. It brings systemd's new usb-interface hwdb, I/O
+timeouts of disks from the hwdb, the automatic authorization of Thunderbolt devices that an IOMMU
+protects, stricter checks of the rules when they are read, `\#` in hwdb files, all V4L2
+capabilities in `v4l_id`, new hwdb data, and fixes for builds with older kernel headers. The udevd
+and udevadm changes of systemd v263, such as the fanotify device watch and `udevadm wait --notify`,
+are not included, so `UDEV_VERSION` stays 262.
+
+The libudev ABI is unchanged: no symbol was added or removed, and the soname stays `libudev.so.1`.
+Its code changed, so the library file becomes `libudev.so.1.7.16`, the same version as systemd
+v263's libudev.
+
+In the notes below, "(deviation: ...)" marks a place where eudev deliberately differs from
+systemd 0e2bc6acc7, and the hashes in parentheses are systemd commits.
 
 ## Changes that may need attention
 
@@ -25,6 +40,124 @@
   before, the redundant slashes and the `.` components were simplified away. The symlinks recorded
   in the database are still simplified (deviation), so that the ones that eudev 3.2.14 and older
   recorded with a trailing slash are removed.
+- The new `80-thunderbolt.rules` authorizes a Thunderbolt or USB4 device when it is added, if its
+  domain has the security level `user` and IOMMU DMA protection, as boltd does and as the kernel's
+  documentation recommends; before, such a device waited for boltd or `boltctl`. To authorize these
+  devices only by hand, mask the file with an empty `/etc/udev/rules.d/80-thunderbolt.rules`.
+- `ID_V4L_CAPABILITIES` of `v4l_id` lists all the capabilities of the device that V4L2 defines (see
+  "Builtins and helper programs"): rules that compare the whole value, rather than match e.g.
+  `*:capture:*`, must be adjusted.
+- The library file is `libudev.so.1.7.16` (the soname stays `libudev.so.1`).
+
+## Rules
+
+- **usb-interface hwdb:** `50-udev-default.rules` looks up the vendor, the product and the interfaces
+  of every USB device in the new `60-usb-interface.hwdb` (systemd e0b52606b7), whose entries set
+  `ID_PRINTER`, `ID_SMARTCARD_READER`, `ID_VIDEO`, `ID_PTP_MTP`, `ID_DEBUG_APPLIANCE=android` (ADB and
+  Fastboot) and `ID_USB3_VISION` (systemd ff11914fef, 82d27c00b7, 1995a41d7c, 1c827c899d, e22b38b0c4,
+  b8c83187eb). The shipped rules use the first three, see above; eudev has no `uaccess` rules, so the
+  others are there for local rules and for the programs that read them.
+- **Links below `/dev/<ID_LINK_DIR>`:** the new `60-persistent-usb.rules` creates `by-id` and
+  `by-path` links there for the USB devices whose hwdb entry sets `ID_LINK_DIR`, e.g.
+  `/dev/u3v/by-id/usb-<serial>` for USB3 Vision cameras (systemd e0b52606b7).
+- **I/O timeout of disks:** the new `61-block-hwdb.rules` looks up
+  `block::name:<model>:fwrev:<revision>:` in the hwdb and writes `ID_BLOCK_IO_TIMEOUT_MS`
+  (milliseconds, or `max` for 4294967295) to `queue/io_timeout` when a whole disk is added; change
+  events leave it alone, so that a value set at runtime is kept (systemd b7bfd570f0). The new
+  `60-block.hwdb` sets `max` for Amazon EBS volumes, as AWS recommends.
+- **Thunderbolt:** the new `80-thunderbolt.rules`, see above (systemd d019650788).
+- **DMI:** `60-dmi-id.rules` sets `ID_SYSFS_ATTRIBUTE_SERIAL` to the name of the sysfs attribute
+  with the serial number of the system: `product_serial`, or `board_serial` when that is empty or
+  the hwdb sets `ID_PRODUCT_SERIAL_IS_RUBBISH`, unless it sets `ID_BOARD_SERIAL_IS_RUBBISH` too. The
+  serial number itself, which only root can read, is not stored (systemd f698e5a70f). Supermicro
+  systems that call themselves "Super Server" get the model and hardware version of their board
+  (systemd 6cf6fdc0fe).
+- **GPT root discovery:** partitions no longer get `ID_PART_GPT_AUTO_ROOT_DISK_NEEDS_LOOP` from their
+  disk; a partition that holds a GPT of its own gets it from its own blkid probe (systemd
+  6016a8af83). eudev ships no rule that sets up the loop device.
+- **Rules engine:** besides the stricter checks and the matches of the empty string described above
+  (systemd 8be0638d68, 4bcc20b676, aad651247d, b359322807, 0022639611), `SYMLINK` assignments are
+  ignored on remove events, so that the symlinks of a removed device are always removed (systemd
+  e1242fca1a); this replaces the deviation of 3.3.0 that added the symlinks of the database to the
+  device again. The `OWNER` keys of a rule line are applied before its `GROUP` keys, and these before
+  its `MODE` keys (systemd fb7333e26f); only the order of the debug messages changes.
+
+## hwdb
+
+- **`\#`** in a match or a value is a literal `#` that does not start a comment, in `udevadm hwdb
+  --update` and `systemd-hwdb update`; other backslashes are kept as they are (systemd 17e0ba717a).
+  The vendor and model databases write a `#` of the imported names as `\#`, so that names such as
+  "SB200 OHCI USB Controller #1" are no longer cut at the `#` (systemd ec82191f4e, cf4f1119ec).
+- **New properties:** `ID_BLOCK_IO_TIMEOUT_MS`, the keys of `60-usb-interface.hwdb`,
+  `ID_PRODUCT_SERIAL_IS_RUBBISH` and `ID_BOARD_SERIAL_IS_RUBBISH` (see "Rules"), and
+  `TPM2_EK_TEMPLATES`, the endorsement key templates of TPMs that come without EK certificates, e.g.
+  on Amazon EC2, which `60-tpm2-id.rules` imports (systemd 8d572b3f0c). `make parse-hwdb` knows them.
+- **Keyboards:** the scancodes 0x66 and 0x65 are the phone keys only on the HP models that have them,
+  no longer on every HP device: on the PS/2 keyboards of HP desktops 0x66 is Backspace (systemd
+  bf7520eefe). The Lenovo ThinkBook 16 G7+ IAH gets its numpad parentheses, the Brazilian keyboard
+  of the ThinkPad X1 Carbon 6th Gen its slash and question mark key, ASUS AT keyboards lose a phantom
+  F24 that broke the touchpad toggle, the OneXPlayer 3 and X2 Mini, the Lenovo ThinkBook 14 G7 IML
+  and the Medion Akoya E6246 get force-release volume keys, the Huawei MateBook X (MRGFG-XX) its
+  mute key, the HP Laptop 15-fc0xxx drops a redundant brightness scancode, the Acer Nitro AN16-42
+  gets its keyboard backlight keys, the HP ENVY x360 13 leaves the mic mute key to hp-wmi, and the
+  Snapdragon quirk of the Lenovo ThinkPad T14s Gen 6 covers Gen 7 (systemd 4b045875a5, e9795a90b7,
+  d1151fb7d0, 7ea73b03a0, 63b7d05b52, e092f8ee96, 8e5ae31cf0, 604147a010, 68f08701c3, a28ccc33c5,
+  592547c567).
+- **Other input devices:** the Logitech PRO X3 SUPERSTRIKE and G Pro Wireless are mice, the Focus
+  Lab CTRL87 keyboard and its dongle are not joysticks, the Thrustmaster T.Pendular Rudder is one,
+  the Logitech K809 and the Samsung Galaxy Book4 Edge 14 keyboards are not tablets; the Aiptek
+  APT-USB-3 tablet gets its axis resolution, the Pixart touchpad 093A:4813 its pressure range, the
+  touchpads of the MacBook Air 11" and of the Apple T2 MacBook Pro are internal, and the ASUS
+  Vivobook 16 Flip (TP3607SH) and the HP OmniBook X Flip 16-cc0xxx get accelerometer mount matrices
+  (systemd c3e9a74f82, 6ec3ff3f41, cf4755a6db, b57b588667, 0fe860bccc, a2d103cb0b, 3a7f91a629,
+  c5c12845c8, 082f73600b, d33c1e0d3d, 24ef0001be, 0ec0153b0e).
+- **Other devices:** the sound cards of AMD processors and chipsets are internal also when they are
+  not on PCI bus 0, the HyperX Cloud Alpha Wireless is a headset, the SDRplay nRSP-ST a software
+  radio and the Better Internet SFPdebug a signal analyzer, and one more fingerprint reader may
+  autosuspend (systemd 0e2bc6acc7, 32c5fb918f, 7386493f3b, ba9122914f, 10919b61af).
+- **Vendor and model databases** are updated (systemd f41df4f74d, 577032c3fc, 62d5c51525); `make
+  regenerate-hwdb` makes the same files.
+
+## Builtins and helper programs
+
+- `v4l_id`: `ID_V4L_CAPABILITIES` lists every capability of the device that V4L2 defines, e.g.
+  `video_m2m`, `meta_capture`, `streaming` or `io_mc`, and the new `mplane` for the devices that use
+  the multi-planar API; before, it listed only `capture`, `video_output`, `video_overlay`, `audio`,
+  `tuner` and `radio` (systemd 6914ec9632). eudev defines the capabilities that older kernel headers
+  lack.
+- `dmi_memory_id` refuses SMBIOS entry points that are shorter than the specification requires or
+  truncated, e.g. in a dump given with `--from-dump=` (systemd ded8bc03ea).
+
+## Build and tests
+
+- `make install` installs the new `60-persistent-usb.rules`, `61-block-hwdb.rules` and
+  `80-thunderbolt.rules`, and the new `60-block.hwdb` and `60-usb-interface.hwdb`.
+- `hwdb-test.sh` checks `\#`; `udev-test.pl` checks the rule lines that are refused when the rules
+  are read, also with the invalid property names of `IMPORT{program}`, `SYMLINK` assignments on
+  remove events and `SYMLINK` names that are not normalized paths; the Alpine CI job installs bash
+  for `udev-devlink-test.sh`.
+
+## Documentation
+
+- udev(7) says that an empty line ends a continued rule line (systemd 10df67e1c1), that `TEST`
+  supports substitutions (systemd 0d1395f798), which invalid names and match values make a rule
+  line invalid when the rules are read, that `OWNER`, `GROUP` and `MODE` are applied in that order,
+  that `SYMLINK` names that are not normalized paths are ignored with a warning, that `SYMLINK`
+  assignments are ignored on remove events, and which devices get
+  `ID_PART_GPT_AUTO_ROOT_DISK_NEEDS_LOOP`; hwdb(7) describes `\#`.
+
+## Fixes
+
+- A partition whose GPT partition label is `.` could make udevd replace the directory
+  `/dev/disk/by-partlabel` with a symlink, as the `.` of its link was simplified away (systemd
+  0022639611).
+- USB devices behind a removable USB device, e.g. behind the internal hub of a dock, got
+  `ID_INTEGRATION=internal` when a hub on the way was marked fixed; now a removable device anywhere
+  on the way makes them external (systemd 7580215967).
+- eudev did not build with kernel headers 6.1 and older ("'BLKSSZGET' undeclared" in
+  `blockdev-util.c`, GitHub #306), nor with headers whose `<linux/usb/ch11.h>` uses `USB_MAXCHILDREN`
+  without defining it, e.g. those of Linux 3.8 (GitHub #307).
+
 
 # eudev 3.3.0 (2026-11-03)
 
