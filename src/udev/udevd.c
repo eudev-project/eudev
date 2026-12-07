@@ -57,6 +57,7 @@
 #include "hashmap.h"
 #include "id128-util.h"
 #include "options.h"
+#include "path-util.h"
 #include "process-util.h"
 #include "reread-partition-table.h"
 #include "set.h"
@@ -2706,7 +2707,7 @@ static const struct option options[] = {
         {}
 };
 
-static const char optstring[] = "c:de:Dt:N:hVr:";
+static const char optstring[] = "c:de:Dt:N:hVr:P:";
 
 /* Finds -D/--debug among the options, before anything is logged, see main(). getopt_long() reports invalid
  * options only when they are parsed, see parse_argv(), which starts again with optind set to 0. */
@@ -2808,7 +2809,11 @@ static int parse_argv(int argc, char *argv[]) {
                                 fd_ready = fd_ready_u;
                         break;
                 case 'P':
-                        pidfile = strdup(optarg);
+                        /* absolute, as udevd changes to / before it writes the file */
+                        free(pidfile);
+                        pidfile = path_make_absolute_cwd(optarg);
+                        if (!pidfile)
+                                return log_oom();
                         break;
                 case 'h':
                         help();
@@ -2841,6 +2846,9 @@ int main(int argc, char *argv[]) {
         int r = 0, one = 1;
         bool early_console;
         char **w;
+        /* with --daemon and --pidfile: the daemon tells the parent that it wrote the PID file */
+        int pidfile_ready[2] = { -1, -1 };
+        bool pidfile_written = false;
 
         /*
          * Ensure no file descriptor unwillingly falls in the 0..2 range
@@ -3045,17 +3053,42 @@ int main(int argc, char *argv[]) {
                         }
                 }
 
+                /* With --pidfile, the parent exits when the daemon wrote the PID file, so that the file is
+                 * there when "udevd --daemon" returns, and fails when the daemon failed before. A socket, as
+                 * send() with MSG_NOSIGNAL does not raise SIGPIPE when the parent is gone. */
+                if (pidfile && socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC, 0, pidfile_ready) < 0) {
+                        r = log_error_errno(errno, "Failed to create socket pair: %m");
+                        goto exit;
+                }
+
                 pid = fork();
                 switch (pid) {
                 case 0:
+                        pidfile_ready[READ_END] = safe_close(pidfile_ready[READ_END]);
                         break;
                 case -1:
                         r = log_error_errno(errno, "fork of daemon failed: %m");
                         goto exit;
-                default:
+                default: {
+                        int exit_code = EXIT_SUCCESS;
+
+                        if (pidfile_ready[READ_END] >= 0) {
+                                char c;
+                                ssize_t n;
+
+                                safe_close(pidfile_ready[WRITE_END]);
+                                do
+                                        n = read(pidfile_ready[READ_END], &c, 1);
+                                while (n < 0 && errno == EINTR);
+                                /* end of file: the daemon exited and logged why */
+                                if (n != 1)
+                                        exit_code = EXIT_FAILURE;
+                        }
+
                         mac_selinux_finish();
                         log_close();
-                        _exit(EXIT_SUCCESS);
+                        _exit(exit_code);
+                }
                 }
 
                 setsid();
@@ -3064,14 +3097,21 @@ int main(int argc, char *argv[]) {
         }
 
         if (pidfile) {
-                pid_t pid = getpid();
-                char pidstr[12];
-                snprintf(pidstr, sizeof(pidstr), "%d\n", pid);
-                char_array_0(pidstr);
-                if (write_string_file(pidfile, pidstr) < 0) {
-                        r = log_error_errno(errno, "failed to write PID file: %m");
+                char pidstr[DECIMAL_STR_MAX(pid_t) + 1];
+
+                xsprintf(pidstr, PID_FMT "\n", getpid());
+                r = write_string_file(pidfile, pidstr);
+                if (r < 0) {
+                        log_error_errno(r, "Failed to write PID file %s: %m", pidfile);
                         goto exit;
                 }
+                pidfile_written = true;
+        }
+
+        if (pidfile_ready[WRITE_END] >= 0) {
+                if (send(pidfile_ready[WRITE_END], "", 1, MSG_NOSIGNAL) < 0)
+                        log_debug_errno(errno, "Failed to notify the parent process: %m");
+                pidfile_ready[WRITE_END] = safe_close(pidfile_ready[WRITE_END]);
         }
 
         /* The caller arguments of the uevents udevd triggers, with the PID of udevd. Unlike systemd 000f4fa03f,
@@ -3442,8 +3482,12 @@ exit:
         udev_ctrl_unref(udev_ctrl);
         mac_selinux_finish();
         udev_unref(udev);
-        if (pidfile != NULL && unlink(pidfile) < 0)
-		log_error_errno(errno, "failed to delete PID file: %m");
+        safe_close(pidfile_ready[READ_END]);
+        safe_close(pidfile_ready[WRITE_END]);
+        /* only the file that this udevd wrote, not e.g. the one of another udevd when the start failed */
+        if (pidfile_written && unlink(pidfile) < 0)
+                log_error_errno(errno, "Failed to delete PID file %s: %m", pidfile);
+        free(pidfile);
         log_close();
         return r < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
 }
