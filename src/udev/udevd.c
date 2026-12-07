@@ -95,6 +95,7 @@ static bool arg_debug = false;
 static int arg_resolve_names = 1;
 /* udev.trace on the kernel command line */
 static bool arg_trace = false;
+static char *pidfile = NULL;
 
 /* Like UdevConfig of systemd: the settings of udev.conf, the command line and the kernel command line, which
  * are merged by manager_merge_config(). A negative log level and 0 for the other settings mean that the
@@ -2674,6 +2675,7 @@ static void help(void) {
                "  -d --daemon                 Detach and run in the background\n"
                "  -D --debug                  Enable debug output\n"
                "  -r --ready-notify=FD        Notify readiness via file descriptor\n"
+               "  -P --pidfile=FILE           Write udevd PID to this file\n"
                "  -c --children-max=INT       Set maximum number of workers\n"
                "  -e --exec-delay=SECONDS     Seconds to wait before executing RUN=\n"
                "  -t --event-timeout=SECONDS  Seconds to wait before terminating an event\n"
@@ -2695,6 +2697,7 @@ static const struct option options[] = {
         { "daemon",             no_argument,            NULL, 'd' },
         { "debug",              no_argument,            NULL, 'D' },
         { "ready-notify",       required_argument,      NULL, 'r' },
+        { "pidfile",            required_argument,      NULL, 'P' },
         { "children-max",       required_argument,      NULL, 'c' },
         { "exec-delay",         required_argument,      NULL, 'e' },
         { "event-timeout",      required_argument,      NULL, 't' },
@@ -2803,6 +2806,9 @@ static int parse_argv(int argc, char *argv[]) {
                                                   utf8_escape_for_log(optarg, &lesc1));
                         else
                                 fd_ready = fd_ready_u;
+                        break;
+                case 'P':
+                        pidfile = strdup(optarg);
                         break;
                 case 'h':
                         help();
@@ -3055,6 +3061,17 @@ int main(int argc, char *argv[]) {
                 setsid();
 
                 write_string_file("/proc/self/oom_score_adj", "-1000");
+        }
+
+        if (pidfile) {
+                pid_t pid = getpid();
+                char pidstr[12];
+                snprintf(pidstr, sizeof(pidstr), "%d\n", pid);
+                char_array_0(pidstr);
+                if (write_string_file(pidfile, pidstr) < 0) {
+                        r = log_error_errno(errno, "failed to write PID file: %m");
+                        goto exit;
+                }
         }
 
         /* The caller arguments of the uevents udevd triggers, with the PID of udevd. Unlike systemd 000f4fa03f,
@@ -3425,6 +3442,8 @@ exit:
         udev_ctrl_unref(udev_ctrl);
         mac_selinux_finish();
         udev_unref(udev);
+        if (pidfile != NULL && unlink(pidfile) < 0)
+		log_error_errno(errno, "failed to delete PID file: %m");
         log_close();
         return r < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
 }
