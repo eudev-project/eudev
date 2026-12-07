@@ -1,3 +1,37 @@
+# eudev 3.3.2 (2026-12-07)
+
+This release corrects an entry of the software radio hwdb, following systemd-udev up to systemd
+79f9d2c6a5 (v263-rc2+), and udevd can write a PID file. As in 3.3.1, the udevd and udevadm changes
+of systemd v263 are not included, so `UDEV_VERSION` stays 262.
+
+The libudev code did not change: the library file stays `libudev.so.1.7.16`, with the soname
+`libudev.so.1`.
+
+The hashes in parentheses are systemd commits.
+
+## Changes that may need attention
+
+- Devices with the USB ID 0525:3380 (Netchip) no longer get `ID_SOFTWARE_RADIO=1`; the LimeSDR-USB
+  (1d50:6108) gets it instead, see "hwdb".
+
+## udevd
+
+- The new `--pidfile=` (`-P`) option writes the PID of udevd to a file, for init systems that track
+  services with PID files (GitHub #310). The file is written when the control socket is ready and
+  removed when udevd exits; with `--daemon`, it holds the PID of the background process, and
+  `udevd --daemon` returns once it is written, or fails when the background process exits before.
+
+## hwdb
+
+- The software radio hwdb marks the LimeSDR-USB (USB ID 1d50:6108) with `ID_SOFTWARE_RADIO=1`, and
+  no longer the USB ID 0525:3380, which eudev 3.2.15 got from systemd for the LimeSDR XTRX by
+  mistake (systemd 79f9d2c6a5, GitHub #309). The rules of eudev do not use the property; it is
+  there for local rules and other programs.
+
+## Documentation
+
+- udevd(8) describes `--pidfile=`.
+
 # eudev 3.3.1 (2026-12-05)
 
 This release follows systemd-udev up to systemd 0e2bc6acc7 (v263-rc2+) in the hardware database,
